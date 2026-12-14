@@ -100,7 +100,7 @@ The following environment variables are available to configure the NetObserv eBP
 * `TLS_PLAINTEXT_PREVIEW_BYTES` (default: `256`). Length of the `PlaintextPreview` string on exported events. `0` includes the full captured payload (up to 16 KiB per eBPF event). The full payload is always available in the base64 `Plaintext` field.
 * `FLP_CONFIG`: [flowlogs-pipeline](https://github.com/netobserv/flowlogs-pipeline) configuration as YAML or JSON, used when `EXPORT` is `direct-flp`. The ingest stage must be omitted from this configuration, since it is handled internally by the agent. The first stage should follow "preset-ingester". E.g, for a minimal configuration printing on terminal: `{"pipeline":[{"name": "writer","follows": "preset-ingester"}],"parameters":[{"name": "writer","write": {"type": "stdout"}}]}`. Refer to flowlogs-pipeline documentation for more options.
 * `METRICS_ENABLED` (default: `false`). If `true`, the agent will export metrics to the configured `EXPORT` endpoint.
-  * `METRICS_SERVER_ADDRESS` Address of the server where the metrics will be exported.
+  * `METRICS_SERVER_ADDRESS` (default: all interfaces) Address where the agent's Prometheus metrics server listens. IPv6 literal addresses (e.g. `::1`) are supported.
   * `METRICS_SERVER_PORT` (default: 9090). Port of the server where the metrics will be exported.
   * `METRICS_TLS_CERT_PATH` (default: unset). Path to the certificate file for the TLS connection.
   * `METRICS_TLS_KEY_PATH` (default: unset). Path to the private key file for the TLS connection.
@@ -110,6 +110,7 @@ The following environment variables are available to configure the NetObserv eBP
 * `TLS_CURVE_PREFERENCES` (default: unset). Comma-separated list of TLS curve IDs (decimal uint16) for key exchange (e.g. `23` for P-256, `24` for P-384, `29` for X25519).
 * `FLOW_FILTER_RULES` (default: unset). Filtering rules, in JSON format. See [docs](./flow_filtering.md) for details.
 * `PREFERRED_INTERFACE_FOR_MAC_PREFIX` (default: unset). It is a comma-separated list of key=value pairs, allowing to specify a preference when retrieving interface names per flow in case of index collision, when using multiple network namespaces are used. This setting is only used when the interface name could not be found for a given index and MAC. E.g. "0a:58=eth0" (used for ovn-kubernetes).
+* `ENABLE_SECONDARY_NETWORKS` (default: `false`). Set `true` to monitor all network namespaces, thus showing flows on secondary networks. It requires access to host /var/run/netns, and `CAP_SYS_ADMIN`.
 
 ## Development-only variables
 

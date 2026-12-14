@@ -41,14 +41,16 @@ type Direction uint8
 // (same behavior as Go's net.IP type)
 type IPAddr [net.IPv6len]uint8
 
-type InterfaceNamer func(ifIndex int, mac MacAddr) string
+type InterfaceNamer func(ifIndex int, netnsCookie uint64, mac MacAddr) string
 type SampleDecoder interface {
 	DecodeCookie8Bytes(cookie [8]byte) (ovnmodel.NetworkEvent, error)
 }
 
 var (
 	agentIP        net.IP
-	interfaceNamer InterfaceNamer = func(ifIndex int, _ MacAddr) string { return fmt.Sprintf("[namer unset] %d", ifIndex) }
+	interfaceNamer InterfaceNamer = func(ifIndex int, _ uint64, _ MacAddr) string {
+		return fmt.Sprintf("[namer unset] %d", ifIndex)
+	}
 )
 
 func SetGlobalIP(ip net.IP) {
@@ -60,11 +62,11 @@ func SetInterfaceNamer(ifaceNamer InterfaceNamer) {
 }
 
 // record structure as parsed from eBPF
-type RawRecord ebpf.BpfFlowRecordT
+type RawRecord ebpf.FlowsBpfFlowRecordT
 
 // Record contains accumulated metrics from a flow
 type Record struct {
-	ID      ebpf.BpfFlowId
+	ID      ebpf.FlowsBpfFlowId
 	Metrics BpfFlowContent
 
 	// TODO: redundant field from RecordMetrics. Reorganize structs
@@ -80,7 +82,7 @@ type Record struct {
 }
 
 func NewRecord(
-	key ebpf.BpfFlowId,
+	key ebpf.FlowsBpfFlowId,
 	metrics *BpfFlowContent,
 	currentTime time.Time,
 	monotonicCurrentTime uint64,
@@ -97,7 +99,7 @@ func NewRecord(
 // Shared subslices must have their capacity limited to their assigned region.
 func NewRecordInto(
 	dst *Record,
-	key ebpf.BpfFlowId,
+	key ebpf.FlowsBpfFlowId,
 	metrics *BpfFlowContent,
 	currentTime time.Time,
 	monotonicCurrentTime uint64,
@@ -120,13 +122,14 @@ func NewRecordInto(
 	if metrics.DirectionFirstSeen == 0 {
 		lMAC = metrics.DstMac
 	}
-	dst.Interfaces = append(dst.Interfaces, NewIntfDirUdn(interfaceNamer(int(metrics.IfIndexFirstSeen), lMAC),
+	dst.Interfaces = append(dst.Interfaces, NewIntfDirUdn(
+		interfaceNamer(int(metrics.IfIndexFirstSeen), metrics.NetnsCookieFirstSeen, lMAC),
 		int(metrics.DirectionFirstSeen),
 		udnsCache))
 
 	for i := uint8(0); i < dst.Metrics.NbObservedIntf; i++ {
 		dst.Interfaces = append(dst.Interfaces, NewIntfDirUdn(
-			interfaceNamer(int(metrics.ObservedIntf[i]), lMAC),
+			interfaceNamer(int(metrics.ObservedIntf[i]), metrics.ObservedNetnsCookie[i], lMAC),
 			int(metrics.ObservedDirection[i]),
 			udnsCache,
 		))
@@ -157,7 +160,7 @@ func NewRecordInto(
 					if cause, isDrop := networkevents.ToDropReasonCode(md); isDrop {
 						// Inject as a packet drop
 						if dst.Metrics.PktDropMetrics == nil {
-							dst.Metrics.PktDropMetrics = &ebpf.BpfPktDropMetrics{
+							dst.Metrics.PktDropMetrics = &ebpf.FlowsBpfPktDropMetrics{
 								StartMonoTimeTs: metrics.NetworkEventsMetrics.StartMonoTimeTs,
 								EndMonoTimeTs:   metrics.NetworkEventsMetrics.EndMonoTimeTs,
 								LatestDropCause: cause,
